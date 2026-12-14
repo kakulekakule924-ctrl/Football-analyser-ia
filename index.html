@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analyseur de Football</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #101827;
+    color: white;
+    padding: 15px;
+}
+.container {
+    max-width: 600px;
+    margin: auto;
+}
+h1 {
+    text-align: center;
+    color: #35d07f;
+}
+.box {
+    background: #1e293b;
+    padding: 18px;
+    border-radius: 12px;
+    margin-top: 15px;
+}
+input, select, button {
+    width: 100%;
+    padding: 13px;
+    margin: 8px 0;
+    border-radius: 7px;
+    border: none;
+    box-sizing: border-box;
+    font-size: 16px;
+}
+button {
+    background: #16a34a;
+    color: white;
+    font-weight: bold;
+}
+.result {
+    background: #263548;
+    padding: 15px;
+    margin-top: 12px;
+    border-radius: 8px;
+    line-height: 1.8;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>⚽ ANALYSEUR DE FOOTBALL</h1>
+<p style="text-align:center">Ton assistant personnel d'analyse des matchs</p>
+
+<div class="box">
+<h3>Informations du match</h3>
+
+<input id="championnat" placeholder="Championnat">
+
+<input id="domicile" placeholder="Équipe à domicile">
+
+<input id="exterieur" placeholder="Équipe à l'extérieur">
+
+<h3>Statistiques des équipes</h3>
+
+<label>Buts marqués par match - domicile</label>
+<input id="bm1" type="number" step="0.1" value="1.5">
+
+<label>Buts encaissés par match - domicile</label>
+<input id="be1" type="number" step="0.1" value="1">
+
+<label>Buts marqués par match - extérieur</label>
+<input id="bm2" type="number" step="0.1" value="1.2">
+
+<label>Buts encaissés par match - extérieur</label>
+<input id="be2" type="number" step="0.1" value="1.3">
+
+<button onclick="analyser()">ANALYSER LE MATCH</button>
+</div>
+
+<div id="resultat" class="box" style="display:none">
+<h2>📊 Résultats de l'analyse</h2>
+<div id="details" class="result"></div>
+</div>
+
+</div>
+
+<script>
+function analyser() {
+
+const names = [
+"championnat","domicile","exterieur",
+"bm1","be1","bm2","be2"
+];
+
+for (let id of names) {
+    if (document.getElementById(id).value.trim() === "") {
+        alert("Veuillez remplir toutes les cases.");
+        return;
+    }
+}
+
+let bm1 = Number(document.getElementById("bm1").value);
+let be1 = Number(document.getElementById("be1").value);
+let bm2 = Number(document.getElementById("bm2").value);
+let be2 = Number(document.getElementById("be2").value);
+
+if ([bm1,be1,bm2,be2].some(x => !Number.isFinite(x) || x < 0 || x > 10)) {
+    alert("Entrez des statistiques entre 0 et 10.");
+    return;
+}
+
+let equipe1 = document.getElementById("domicile").value;
+let equipe2 = document.getElementById("exterieur").value;
+let championnat = document.getElementById("championnat").value;
+
+let buts1 = Math.min(5, Math.max(0.05, (bm1 + be2) / 2 + 0.15));
+let buts2 = Math.min(5, Math.max(0.05, (bm2 + be1) / 2));
+
+function factorielle(n) {
+    let f = 1;
+    for(let i=2; i<=n; i++) f *= i;
+    return f;
+}
+
+function poisson(k, lambda) {
+    return Math.exp(-lambda) * Math.pow(lambda,k) / factorielle(k);
+}
+
+let victoire1=0, nul=0, victoire2=0;
+let over15=0, over25=0, under35=0, btts=0;
+let scores=[];
+
+for(let i=0; i<=10; i++) {
+    for(let j=0; j<=10; j++) {
+
+        let p=poisson(i,buts1)*poisson(j,buts2);
+
+        if(i>j) victoire1+=p;
+        else if(i===j) nul+=p;
+        else victoire2+=p;
+
+        if(i+j>=2) over15+=p;
+        if(i+j>=3) over25+=p;
+        if(i+j<=3) under35+=p;
+        if(i>0 && j>0) btts+=p;
+
+        scores.push({score:i+" - "+j,p:p});
+    }
+}
+
+scores.sort((a,b)=>b.p-a.p);
+
+function pct(x) {
+    return (x*100).toFixed(1)+"%";
+}
+
+let gagnant = equipe1;
+let maximum = victoire1;
+
+if(nul>maximum) {
+    gagnant="Match nul";
+    maximum=nul;
+}
+
+if(victoire2>maximum) {
+    gagnant=equipe2;
+    maximum=victoire2;
+}
+
+document.getElementById("details").innerHTML = `
+<strong>Championnat :</strong> ${championnat}<br>
+<strong>Match :</strong> ${equipe1} - ${equipe2}<hr>
+
+<strong>1X2 :</strong><br>
+Victoire ${equipe1} : ${pct(victoire1)}<br>
+Match nul : ${pct(nul)}<br>
+Victoire ${equipe2} : ${pct(victoire2)}<hr>
+
+<strong>Buts :</strong><br>
+Plus de 1,5 : ${pct(over15)}<br>
+Plus de 2,5 : ${pct(over25)}<br>
+Moins de 3,5 : ${pct(under35)}<br>
+Les deux équipes marquent : ${pct(btts)}<hr>
+
+<strong>Scores probables :</strong><br>
+${scores.slice(0,3).map(s=>s.score+" ("+pct(s.p)+")").join("<br>")}<hr>
+
+<strong>Résultat le plus probable :</strong><br>
+${gagnant} (${pct(maximum)})
+`;
+
+document.getElementById("resultat").style.display="block";
+}
+</script>
+</body>
+</html>
